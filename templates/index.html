@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Elenco Farmaci Professionale</title>
+<style>
+    body {
+        font-family: 'Helvetica', Arial, sans-serif;
+        margin: 10px;
+        background-color: #f5f5f5;
+        color: #333;
+    }
+
+    h1 {
+        text-align: center;
+        margin-bottom: 10px;
+        color: #2c3e50;
+        font-size: 1.6em;
+    }
+
+    /* Form ricerca e filtro */
+    form {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 10px;
+        margin-bottom: 10px;
+    }
+
+    input[type="text"], select {
+        padding: 8px 12px;
+        font-size: 16px;
+        border-radius: 5px;
+        border: 1px solid #ccc;
+        flex: 1 1 150px;
+    }
+
+    /* Legenda badge */
+    .legend {
+        display: flex;
+        justify-content: center;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin-bottom: 10px;
+        font-size: 0.9em;
+    }
+    .legend .badge {
+        margin-right: 5px;
+    }
+
+    /* Tabella responsive */
+    .table-container {
+        overflow-x: auto;
+        background-color: white;
+        border-radius: 8px;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+        margin-bottom: 20px;
+    }
+
+    table {
+        border-collapse: collapse;
+        width: 100%;
+        min-width: 600px;
+    }
+
+    th, td {
+        padding: 8px 12px;
+        border-bottom: 1px solid #ddd;
+        text-align: left;
+        white-space: nowrap;
+        font-size: 0.95em;
+    }
+
+    th {
+        background-color: #ecf0f1;
+        color: #2c3e50;
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        cursor: pointer;
+        user-select: none;
+    }
+
+    tr:hover {
+        background-color: #f1f8ff;
+    }
+
+    /* Badge colonne A/B/C/D */
+    .badge {
+        display: inline-block;
+        padding: 4px 8px;
+        border-radius: 12px;
+        color: white;
+        font-weight: bold;
+        text-align: center;
+        min-width: 30px;
+        font-size: 0.85em;
+    }
+
+    .A { background-color: #27ae60; }   /* verde */
+    .B { background-color: #e67e22; }   /* arancione */
+    .C { background-color: #2980b9; }   /* blu */
+    .D { background-color: #8e44ad; }   /* viola */
+    .empty-badge { background-color: #bdc3c7; color: #555; }
+
+    @media (max-width: 600px) {
+        input[type="text"], select {
+            font-size: 14px;
+            flex: 1 1 100%;
+        }
+        h1 { font-size: 1.3em; }
+        th, td { font-size: 0.85em; padding: 6px 10px; }
+    }
+</style>
+</head>
+<body>
+
+<h1>Elenco Farmaci Professionale</h1>
+
+<form id="filter-form">
+    <input type="text" id="searchInput" placeholder="Cerca farmaco...">
+    <select id="tabellaSelect">
+        <option value="">-- Tutte le colonne --</option>
+        <option value="A">A</option>
+        <option value="B">B</option>
+        <option value="C">C</option>
+        <option value="D">D</option>
+    </select>
+</form>
+
+<!-- Legenda badge -->
+<div class="legend">
+    <div><span class="badge A">A</span> Tabella A</div>
+    <div><span class="badge B">B</span> Tabella B</div>
+    <div><span class="badge C">C</span> Tabella C</div>
+    <div><span class="badge D">D</span> Tabella D</div>
+    <div><span class="badge empty-badge">0</span> Non presente</div>
+</div>
+
+<div class="table-container">
+    <table id="farmaciTable">
+        <thead>
+            <tr>
+                {% for col in colonne %}
+                <th>{{ col }}</th>
+                {% endfor %}
+            </tr>
+        </thead>
+        <tbody>
+            {% for f in farmaci %}
+            <tr>
+                {% for col in colonne %}
+                    {% set col_name = col.strip().upper() %}
+                    {% if col_name in ['A','B','C','D'] %}
+                        {% if f[col]|int > 0 %}
+                            <td><span class="badge {{ col_name }}">{{ f[col] }}</span></td>
+                        {% else %}
+                            <td><span class="badge empty-badge">0</span></td>
+                        {% endif %}
+                    {% else %}
+                        <td>{{ f[col] }}</td>
+                    {% endif %}
+                {% endfor %}
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<script>
+const searchInput = document.getElementById('searchInput');
+const tabellaSelect = document.getElementById('tabellaSelect');
+const table = document.getElementById('farmaciTable');
+const tbody = table.tBodies[0];
+const headers = table.tHead.rows[0].cells;
+
+// Ricerca live
+function filterTable() {
+    const filter = searchInput.value.toLowerCase();
+    const tabella = tabellaSelect.value;
+
+    for (let row of tbody.rows) {
+        let textMatch = false;
+        let tabellaMatch = true;
+
+        for (let cell of row.cells) {
+            if (cell.innerText.toLowerCase().includes(filter)) textMatch = true;
+        }
+
+        if (tabella) {
+            const idx = Array.from(headers).findIndex(h => h.innerText === tabella);
+            const cellValue = row.cells[idx].innerText;
+            tabellaMatch = parseInt(cellValue) > 0;
+        }
+
+        row.style.display = (textMatch && tabellaMatch) ? '' : 'none';
+    }
+}
+
+searchInput.addEventListener('input', filterTable);
+tabellaSelect.addEventListener('change', filterTable);
+
+// Ordinamento colonne
+for (let i = 0; i < headers.length; i++) {
+    headers[i].addEventListener('click', () => {
+        const rows = Array.from(tbody.rows);
+        const asc = !headers[i].classList.contains('asc');
+        rows.sort((a, b) => {
+            let valA = a.cells[i].innerText;
+            let valB = b.cells[i].innerText;
+            const numA = parseFloat(valA);
+            const numB = parseFloat(valB);
+            if (!isNaN(numA) && !isNaN(numB)) { valA = numA; valB = numB; }
+            if (valA > valB) return asc ? 1 : -1;
+            if (valA < valB) return asc ? -1 : 1;
+            return 0;
+        });
+        tbody.innerHTML = '';
+        rows.forEach(r => tbody.appendChild(r));
+        for (let h of headers) h.classList.remove('asc','desc');
+        headers[i].classList.add(asc ? 'asc' : 'desc');
+    });
+}
+</script>
+
+</body>
+</html>
